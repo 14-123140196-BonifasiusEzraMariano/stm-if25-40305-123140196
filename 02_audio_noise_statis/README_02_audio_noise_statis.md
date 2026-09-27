@@ -11,7 +11,6 @@ Analisis rekaman suara pembacaan artikel berita di depan sumber noise statis, me
 
 - **Sumber:** Kipas angin
 - **Posisi rekam:** ±0.5–1 meter di depan sumber noise
-- **Perangkat rekam:** _(isi nama HP/laptop yang kamu pakai)_
 
 ## Isi Folder
 
