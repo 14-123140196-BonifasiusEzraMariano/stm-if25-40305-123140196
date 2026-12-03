@@ -1,0 +1,1704 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BreatheTrack — Monitor Laju Napas dari Gerak Bahu</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#0b0f19',
+            card: '#111827',
+            cardBorder: '#1f2937',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0b0f19;
+      color: #f3f4f6;
+      font-family: 'Inter', sans-serif;
+    }
+    .glow-card {
+      background: linear-gradient(180deg, rgba(17, 24, 39, 0.95) 0%, rgba(11, 15, 25, 0.98) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.14);
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+    .glow-cyan {
+      box-shadow: 0 0 20px rgba(6, 182, 212, 0.2);
+    }
+    .glow-violet {
+      box-shadow: 0 0 20px rgba(139, 92, 246, 0.2);
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0f19;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #374151;
+      border-radius: 9999px;
+    }
+    input[type="range"] {
+      accent-color: #06b6d4;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#0b0f19]/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-violet-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+          <!-- Lung / Wave Icon -->
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h3l2.5-6 3.5 12 2.5-6H21" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2">
+            BreatheTrack
+            <span class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">LIVE CV LAB</span>
+          </h1>
+          <p class="text-xs text-slate-400">Monitor Laju Napas dari Gerak Bahu • Klasik vs Pose</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div id="system-status-pill" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900 border border-slate-700 text-xs font-medium text-slate-300">
+          <span id="status-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+          <span id="status-text">Kamera Nonaktif</span>
+        </div>
+        <button id="btn-log-snapshot" class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+          Catat Hasil Uji
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Grid -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-6">
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT COLUMN: Method Toggle, Webcam Canvas, User Instructions -->
+      <section class="lg:col-span-6 space-y-5">
+
+        <!-- Prominent Segmented Toggle: Klasik vs Pose -->
+        <div class="glow-card rounded-2xl p-3">
+          <div class="flex items-center justify-between mb-2 px-1">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Metode Pelacakan Bahu (Wajib Bandingkan)</span>
+            <span id="mediapipe-badge" class="text-[11px] font-mono text-slate-400">Siap</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 bg-slate-950/80 p-1.5 rounded-xl border border-slate-800">
+            <button id="btn-method-classic" class="py-2.5 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all flex flex-col items-center justify-center gap-0.5 bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 glow-cyan cursor-pointer">
+              <span>Metode A: Klasik</span>
+              <span class="text-[11px] font-normal opacity-80">Lucas-Kanade Optical Flow</span>
+            </button>
+            <button id="btn-method-pose" class="py-2.5 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-slate-200 border border-transparent cursor-pointer">
+              <span>Metode B: Pose</span>
+              <span class="text-[11px] font-normal opacity-80">MediaPipe Landmark 11 &amp; 12</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Webcam Live Viewport Card -->
+        <div class="glow-card rounded-2xl overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-semibold text-white">Webcam Live</span>
+              <span id="fps-badge" class="text-xs font-mono px-2 py-0.5 rounded-md bg-slate-800 text-cyan-300">0 FPS</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btn-reset-roi" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition cursor-pointer" title="Kembalikan posisi kotak ROI bahu ke default">
+                Reset ROI
+              </button>
+              <button id="btn-toggle-cam" class="px-4 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs sm:text-sm font-bold transition shadow-lg shadow-cyan-500/20 flex items-center gap-1.5 cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                </svg>
+                <span id="btn-cam-label">Mulai Kamera</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Canvas Container (4:3 aspect ratio) -->
+          <div class="relative w-full aspect-[4/3] bg-slate-950 flex items-center justify-center overflow-hidden select-none">
+            <!-- Hidden raw video element -->
+            <video id="webcam-video" class="hidden" playsinline autoplay muted></video>
+            <!-- Display & Overlay Canvas -->
+            <canvas id="video-canvas" class="w-full h-full object-contain cursor-crosshair"></canvas>
+
+            <!-- Idle Overlay -->
+            <div id="camera-idle-overlay" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-slate-950/85">
+              <div class="w-16 h-16 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center mb-4 text-cyan-400">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                </svg>
+              </div>
+              <h3 class="text-base font-semibold text-white mb-1">Kamera Belum Aktif</h3>
+              <p class="text-xs sm:text-sm text-slate-400 max-w-sm mb-4">
+                Klik <strong class="text-cyan-300">Mulai Kamera</strong> untuk memberikan izin webcam dan mulai melacak gerakan naik-turun bahu secara <em>real-time</em>.
+              </p>
+            </div>
+
+            <!-- Error Overlay -->
+            <div id="camera-error-overlay" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-rose-950/90 backdrop-blur-sm">
+              <div class="w-12 h-12 rounded-full bg-rose-500/20 border border-rose-500/40 flex items-center justify-center mb-3 text-rose-300">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                </svg>
+              </div>
+              <h3 class="text-sm font-bold text-rose-200 mb-1">Akses Kamera Gagal</h3>
+              <p id="camera-error-msg" class="text-xs text-rose-200/80 max-w-sm">Pastikan izin kamera diberikan di browser Anda dan tidak sedang dipakai aplikasi lain.</p>
+            </div>
+
+            <!-- MediaPipe Loading Overlay -->
+            <div id="pose-loading-overlay" class="hidden absolute top-3 left-3 px-3 py-1.5 rounded-lg bg-violet-950/90 border border-violet-500/40 text-violet-200 text-xs font-medium flex items-center gap-2">
+              <svg class="animate-spin w-3.5 h-3.5 text-violet-400" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+              </svg>
+              Memuat MediaPipe Pose Model...
+            </div>
+
+            <!-- Interactive ROI Hint (Classic Mode) -->
+            <div id="roi-drag-hint" class="hidden absolute bottom-3 left-3 right-3 pointer-events-none flex justify-center">
+              <span class="px-3 py-1 rounded-full bg-slate-950/80 border border-cyan-500/30 text-[11px] text-cyan-200 backdrop-blur-sm">
+                Tip Mode Klasik: Klik &amp; geser kotak ROI hijau/cyan tepat di atas bahu kiri &amp; kanan
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Petunjuk Singkat (User Instructions) -->
+        <div class="glow-card rounded-2xl p-4">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400 mb-3 flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            Petunjuk Singkat Pengukuran
+          </h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-slate-300">
+            <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-900/70 border border-slate-800/80">
+              <span class="w-5 h-5 rounded-md bg-cyan-500/15 text-cyan-300 font-mono font-bold flex items-center justify-center shrink-0">1</span>
+              <span><strong>Posisi Duduk:</strong> Duduk tegak dan tenang, hindari menggoyangkan badan berlebihan.</span>
+            </div>
+            <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-900/70 border border-slate-800/80">
+              <span class="w-5 h-5 rounded-md bg-violet-500/15 text-violet-300 font-mono font-bold flex items-center justify-center shrink-0">2</span>
+              <span><strong>Jarak Kamera:</strong> Sekitar <strong>50–80 cm</strong> dari webcam agar gerakan bahu terlihat jelas.</span>
+            </div>
+            <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-900/70 border border-slate-800/80">
+              <span class="w-5 h-5 rounded-md bg-emerald-500/15 text-emerald-300 font-mono font-bold flex items-center justify-center shrink-0">3</span>
+              <span><strong>Framing Bahu:</strong> Pastikan <strong>kedua bahu</strong> masuk penuh di dalam bingkai kamera.</span>
+            </div>
+            <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-900/70 border border-slate-800/80">
+              <span class="w-5 h-5 rounded-md bg-amber-500/15 text-amber-300 font-mono font-bold flex items-center justify-center shrink-0">4</span>
+              <span><strong>Pencahayaan:</strong> Gunakan pencahayaan cukup dari depan agar kontras bahu stabil.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: BPM Card, Dual-Trace Signal Chart, FFT Chart, Preprocessing Controls -->
+      <section class="lg:col-span-6 space-y-5">
+
+        <!-- Prominent Laju Napas (BPM) Card -->
+        <div class="glow-card rounded-2xl p-5 relative overflow-hidden">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2 mb-1">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Estimasi Laju Napas</span>
+                <span id="bpm-status-badge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                  Menunggu Kamera
+                </span>
+              </div>
+
+              <!-- Main BPM Number -->
+              <div class="flex items-baseline gap-2.5 mt-1">
+                <span id="bpm-value" class="text-5xl sm:text-6xl font-extrabold font-mono tracking-tight text-white">--</span>
+                <div class="flex flex-col">
+                  <span class="text-sm font-semibold text-cyan-400">napas / menit</span>
+                  <span id="bpm-method-label" class="text-[11px] text-slate-400">Estimator: FFT Spektrum</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Breathing Phase & Quality Indicator -->
+            <div class="flex flex-col items-end gap-2">
+              <div id="breath-phase-pill" class="px-3.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-semibold text-slate-400 flex items-center gap-2">
+                <span id="phase-dot" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
+                <span id="phase-text">Fase: --</span>
+              </div>
+              <div class="text-right">
+                <div class="text-[11px] text-slate-400">Stabilitas Sinyal</div>
+                <div id="signal-quality-text" class="text-xs font-mono font-bold text-slate-300">--% (Menunggu)</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Progress Bar when collecting initial window -->
+          <div id="buffer-progress-wrap" class="mt-4">
+            <div class="flex justify-between text-xs text-slate-400 mb-1">
+              <span id="buffer-progress-label">Mengumpulkan data... (0.0 / 15 dtk)</span>
+              <span id="buffer-progress-pct" class="font-mono text-cyan-300">0%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+              <div id="buffer-progress-bar" class="h-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all duration-200" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Secondary Comparison Readout: FFT vs Peak -->
+          <div class="grid grid-cols-3 gap-2.5 mt-4 pt-4 border-t border-slate-800/80">
+            <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800">
+              <div class="text-[11px] text-slate-400">FFT Spektrum</div>
+              <div id="sub-fft-bpm" class="text-base font-mono font-bold text-cyan-300 mt-0.5">-- <span class="text-[10px] font-normal text-slate-400">BPM</span></div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800">
+              <div class="text-[11px] text-slate-400">Deteksi Puncak</div>
+              <div id="sub-peak-bpm" class="text-base font-mono font-bold text-emerald-300 mt-0.5">-- <span class="text-[10px] font-normal text-slate-400">BPM</span></div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800">
+              <div class="text-[11px] text-slate-400">Puncak Terdeteksi</div>
+              <div id="sub-peak-count" class="text-base font-mono font-bold text-violet-300 mt-0.5">0 <span class="text-[10px] font-normal text-slate-400">napas</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Real-Time Dual-Trace Signal Chart (Raw vs Preprocessed) -->
+        <div class="glow-card rounded-2xl p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-bold text-white">Grafik Sinyal Napas (30 Detik Terakhir)</h2>
+              <div class="flex items-center gap-3 text-[11px] mt-0.5">
+                <span class="flex items-center gap-1.5 text-slate-400">
+                  <span class="w-3 h-0.5 border-t-2 border-dashed border-violet-400/70"></span> Sinyal Mentah (Raw)
+                </span>
+                <span class="flex items-center gap-1.5 text-cyan-300">
+                  <span class="w-3 h-0.5 bg-cyan-400"></span> Terfilter (Preprocessed)
+                </span>
+                <span class="flex items-center gap-1.5 text-emerald-300">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Puncak Napas
+                </span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-download-png" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition cursor-pointer">
+                Unduh Grafik (PNG)
+              </button>
+              <button id="btn-download-csv" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition cursor-pointer">
+                Unduh Data (CSV)
+              </button>
+            </div>
+          </div>
+          <div class="w-full h-48 sm:h-52 rounded-xl bg-slate-950/90 border border-slate-800/90 overflow-hidden relative">
+            <canvas id="signal-canvas" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+        <!-- Live FFT Power Spectrum Chart -->
+        <div class="glow-card rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h2 class="text-sm font-bold text-white">Spektrum Frekuensi FFT (0.0 – 1.0 Hz)</h2>
+              <p class="text-[11px] text-slate-400">Area tersorot = pita napas valid (<span id="fft-band-label">0.13–0.60 Hz</span>)</p>
+            </div>
+            <span id="fft-peak-hz" class="text-xs font-mono px-2 py-1 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/25">
+              Peak: -- Hz
+            </span>
+          </div>
+          <div class="w-full h-36 rounded-xl bg-slate-950/90 border border-slate-800/90 overflow-hidden">
+            <canvas id="fft-canvas" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+        <!-- Interactive Preprocessing & Estimator Controls -->
+        <div class="glow-card rounded-2xl p-4 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-800/80 pb-2.5">
+            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+              <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+              </svg>
+              Kontrol Preprocessing &amp; Estimasi
+            </h2>
+            <button id="btn-clear-buffer" class="text-xs text-slate-400 hover:text-rose-300 transition cursor-pointer">
+              Reset Buffer
+            </button>
+          </div>
+
+          <!-- Pre-tracking (Classic Only) -->
+          <div id="classic-pre-controls" class="space-y-2">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-cyan-400">1. Pra-Tracking (Mode Klasik)</div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 cursor-pointer">
+                <span class="text-xs text-slate-200">Gaussian Blur 3×3</span>
+                <input id="chk-blur" type="checkbox" checked class="w-4 h-4 rounded accent-cyan-500">
+              </label>
+              <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 cursor-pointer">
+                <span class="text-xs text-slate-200">Kontras Lokal (CLAHE)</span>
+                <input id="chk-contrast" type="checkbox" checked class="w-4 h-4 rounded accent-cyan-500">
+              </label>
+            </div>
+          </div>
+
+          <!-- Signal Cleaning -->
+          <div class="space-y-2.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">2. Pembersihan Sinyal (DSP)</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 cursor-pointer">
+                <span class="text-xs text-slate-200">Detrending</span>
+                <input id="chk-detrend" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-500">
+              </label>
+              <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 cursor-pointer">
+                <span class="text-xs text-slate-200">Moving Average</span>
+                <input id="chk-ma" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-500">
+              </label>
+              <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 cursor-pointer">
+                <span class="text-xs text-slate-200">Band-Pass IIR</span>
+                <input id="chk-bandpass" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-500">
+              </label>
+            </div>
+
+            <!-- Sliders for MA & Bandpass -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-slate-900/50 border border-slate-800/80">
+              <div>
+                <div class="flex justify-between text-[11px] text-slate-300 mb-1">
+                  <span>Jendela MA</span>
+                  <span id="val-ma-win" class="font-mono text-cyan-300">7 sampel</span>
+                </div>
+                <input id="slider-ma-win" type="range" min="3" max="17" step="2" value="7" class="w-full">
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] text-slate-300 mb-1">
+                  <span>Low Cut (Hz)</span>
+                  <span id="val-low-hz" class="font-mono text-cyan-300">0.13 Hz</span>
+                </div>
+                <input id="slider-low-hz" type="range" min="0.08" max="0.25" step="0.01" value="0.13" class="w-full">
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] text-slate-300 mb-1">
+                  <span>High Cut (Hz)</span>
+                  <span id="val-high-hz" class="font-mono text-cyan-300">0.60 Hz</span>
+                </div>
+                <input id="slider-high-hz" type="range" min="0.35" max="0.80" step="0.01" value="0.60" class="w-full">
+              </div>
+            </div>
+          </div>
+
+          <!-- Estimator & Window Selector -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label for="select-estimator" class="block text-[11px] font-semibold uppercase tracking-wider text-violet-400 mb-1.5">3. Estimator Laju Napas</label>
+              <select id="select-estimator" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
+                <option value="fft">FFT Spektrum (Dominan)</option>
+                <option value="peak">Deteksi Puncak (Peak-to-Peak)</option>
+                <option value="combined" selected>Gabungan (FFT + Puncak)</option>
+              </select>
+            </div>
+            <div>
+              <label for="select-window" class="block text-[11px] font-semibold uppercase tracking-wider text-violet-400 mb-1.5">4. Jendela Geser (Window)</label>
+              <select id="select-window" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
+                <option value="15" selected>15 Detik (Responsif)</option>
+                <option value="20">20 Detik (Seimbang)</option>
+                <option value="30">30 Detik (Paling Stabil)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </div>
+
+    <!-- BOTTOM SECTION: Comparison Log Table (Klasik vs Pose) -->
+    <section class="glow-card rounded-2xl p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-base font-bold text-white">Tabel Perbandingan Hasil Uji (Klasik vs Pose)</h2>
+          <p class="text-xs text-slate-400">Klik <strong>Catat Hasil Uji</strong> di kanan atas untuk merekam snapshot eksperimen sebagai bukti perbandingan di README.</p>
+        </div>
+        <button id="btn-clear-logs" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/60 hover:text-rose-300 text-slate-400 text-xs font-medium border border-slate-700 transition cursor-pointer">
+          Hapus Log
+        </button>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="border-b border-slate-800 text-slate-400 text-[11px] uppercase tracking-wider">
+              <th class="py-2.5 px-3">Waktu</th>
+              <th class="py-2.5 px-3">Metode</th>
+              <th class="py-2.5 px-3">Konfigurasi Preprocessing</th>
+              <th class="py-2.5 px-3">FFT BPM</th>
+              <th class="py-2.5 px-3">Peak BPM</th>
+              <th class="py-2.5 px-3">Stabilitas</th>
+            </tr>
+          </thead>
+          <tbody id="log-table-body" class="divide-y divide-slate-800/70 text-slate-200">
+            <tr id="empty-log-row">
+              <td colspan="6" class="py-6 text-center text-slate-500 text-xs">
+                Belum ada catatan uji. Jalankan kamera selama minimal 15 detik, lalu klik <strong>Catat Hasil Uji</strong>.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Main Application Script (ES Module) -->
+  <script type="module">
+    // =========================================================================
+    // 1. STATE & CONFIGURATION
+    // =========================================================================
+    const state = {
+      isRunning: false,
+      method: 'classic', // 'classic' | 'pose'
+      stream: null,
+      animFrameId: null,
+
+      // FPS tracking
+      frameCount: 0,
+      lastFpsTime: performance.now(),
+      fps: 0,
+
+      // Classic Optical Flow (Lucas-Kanade) state
+      ofWidth: 160,
+      ofHeight: 120,
+      prevGray: null,
+      classicY: 0,
+      // Normalized ROI coordinates (in mirrored display space: x, y, w, h)
+      rois: {
+        left: { x: 0.20, y: 0.62, w: 0.17, h: 0.18 },
+        right: { x: 0.63, y: 0.62, w: 0.17, h: 0.18 },
+      },
+      draggingRoi: null,
+      dragOffset: { x: 0, y: 0 },
+      lastFlowVectors: [], // for drawing overlay
+
+      // MediaPipe Pose state
+      poseLandmarker: null,
+      poseLoading: false,
+      poseReady: false,
+      poseError: false,
+      lastVideoTime: -1,
+      lastPoseLandmarks: null,
+
+      // Preprocessing & DSP Config
+      config: {
+        blur: true,
+        contrast: true,
+        detrend: true,
+        ma: true,
+        maWindow: 7,
+        bandpass: true,
+        lowHz: 0.13,
+        highHz: 0.60,
+        estimator: 'combined', // 'fft' | 'peak' | 'combined'
+        windowSec: 15,         // 15 | 20 | 30
+      },
+
+      // Time-series Buffer (max 32 seconds)
+      buffer: [], // { t: seconds, raw: number }
+      resampled: {
+        t: [],
+        raw: [],
+        filtered: [],
+        peaks: [], // indices in resampled array
+        fftFreqs: [],
+        fftMag: [],
+        peakHz: 0,
+        fftBpm: null,
+        peakBpm: null,
+        finalBpm: null,
+        stability: 0,
+        phase: '--',
+      },
+      lastDspTime: 0,
+      logs: [],
+    };
+
+    // =========================================================================
+    // 2. DOM ELEMENTS
+    // =========================================================================
+    const videoEl = document.getElementById('webcam-video');
+    const videoCanvas = document.getElementById('video-canvas');
+    const videoCtx = videoCanvas.getContext('2d');
+    const signalCanvas = document.getElementById('signal-canvas');
+    const signalCtx = signalCanvas.getContext('2d');
+    const fftCanvas = document.getElementById('fft-canvas');
+    const fftCtx = fftCanvas.getContext('2d');
+
+    // Offscreen canvas for Classic Optical Flow downscaling
+    const ofCanvas = document.createElement('canvas');
+    ofCanvas.width = state.ofWidth;
+    ofCanvas.height = state.ofHeight;
+    const ofCtx = ofCanvas.getContext('2d', { willReadFrequently: true });
+
+    const btnToggleCam = document.getElementById('btn-toggle-cam');
+    const btnCamLabel = document.getElementById('btn-cam-label');
+    const btnResetRoi = document.getElementById('btn-reset-roi');
+    const btnMethodClassic = document.getElementById('btn-method-classic');
+    const btnMethodPose = document.getElementById('btn-method-pose');
+    const classicPreControls = document.getElementById('classic-pre-controls');
+    const roiDragHint = document.getElementById('roi-drag-hint');
+
+    const cameraIdleOverlay = document.getElementById('camera-idle-overlay');
+    const cameraErrorOverlay = document.getElementById('camera-error-overlay');
+    const cameraErrorMsg = document.getElementById('camera-error-msg');
+    const poseLoadingOverlay = document.getElementById('pose-loading-overlay');
+    const mediapipeBadge = document.getElementById('mediapipe-badge');
+
+    const statusDot = document.getElementById('status-dot');
+    const statusText = document.getElementById('status-text');
+    const fpsBadge = document.getElementById('fps-badge');
+
+    const bpmValue = document.getElementById('bpm-value');
+    const bpmStatusBadge = document.getElementById('bpm-status-badge');
+    const bpmMethodLabel = document.getElementById('bpm-method-label');
+    const phaseDot = document.getElementById('phase-dot');
+    const phaseText = document.getElementById('phase-text');
+    const signalQualityText = document.getElementById('signal-quality-text');
+
+    const bufferProgressWrap = document.getElementById('buffer-progress-wrap');
+    const bufferProgressLabel = document.getElementById('buffer-progress-label');
+    const bufferProgressPct = document.getElementById('buffer-progress-pct');
+    const bufferProgressBar = document.getElementById('buffer-progress-bar');
+
+    const subFftBpm = document.getElementById('sub-fft-bpm');
+    const subPeakBpm = document.getElementById('sub-peak-bpm');
+    const subPeakCount = document.getElementById('sub-peak-count');
+    const fftPeakHz = document.getElementById('fft-peak-hz');
+    const fftBandLabel = document.getElementById('fft-band-label');
+
+    // =========================================================================
+    // 3. TOAST NOTIFICATION HELPER (NO alert() / confirm())
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-900 border-cyan-500/40 text-cyan-200',
+        success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/40 text-rose-200',
+        warn: 'bg-amber-950/95 border-amber-500/40 text-amber-200',
+      };
+      toast.className = `px-4 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 pointer-events-auto ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    // =========================================================================
+    // 4. MEDIAPIPE POSE LANDMARKER LOADER (METHOD B)
+    // =========================================================================
+    async function initMediaPipePose() {
+      if (state.poseReady || state.poseLoading) return;
+      state.poseLoading = true;
+      state.poseError = false;
+      poseLoadingOverlay.classList.remove('hidden');
+      mediapipeBadge.textContent = 'Memuat MediaPipe...';
+
+      try {
+        const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');
+        const { PoseLandmarker, FilesetResolver } = vision;
+        const filesetResolver = await FilesetResolver.forVisionTasks(
+          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+        );
+        state.poseLandmarker = await PoseLandmarker.createFromOptions(filesetResolver, {
+          baseOptions: {
+            modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+            delegate: 'GPU'
+          },
+          runningMode: 'VIDEO',
+          numPoses: 1,
+          minPoseDetectionConfidence: 0.4,
+          minPosePresenceConfidence: 0.4,
+          minTrackingConfidence: 0.4
+        });
+        state.poseReady = true;
+        mediapipeBadge.textContent = 'MediaPipe Siap';
+        showToast('Model MediaPipe Pose berhasil dimuat!', 'success');
+      } catch (err) {
+        console.error('MediaPipe load error:', err);
+        state.poseError = true;
+        mediapipeBadge.textContent = 'CDN Gagal (Fallback Klasik)';
+        showToast('Gagal memuat MediaPipe CDN. Beralih ke Metode Klasik.', 'error');
+        setMethod('classic');
+      } finally {
+        state.poseLoading = false;
+        poseLoadingOverlay.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 5. WEBCAM START / STOP
+    // =========================================================================
+    async function startCamera() {
+      cameraErrorOverlay.classList.add('hidden');
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+          audio: false
+        });
+        state.stream = stream;
+        videoEl.srcObject = stream;
+        await videoEl.play();
+
+        videoCanvas.width = videoEl.videoWidth || 640;
+        videoCanvas.height = videoEl.videoHeight || 480;
+
+        state.isRunning = true;
+        state.prevGray = null;
+        state.classicY = 0;
+        state.buffer = [];
+
+        cameraIdleOverlay.classList.add('hidden');
+        btnCamLabel.textContent = 'Hentikan Kamera';
+        btnToggleCam.classList.remove('bg-cyan-500', 'hover:bg-cyan-400', 'text-slate-950');
+        btnToggleCam.classList.add('bg-rose-500', 'hover:bg-rose-400', 'text-white');
+
+        statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        statusText.textContent = 'Kamera Aktif';
+        updateMethodUI();
+
+        if (state.method === 'pose' && !state.poseReady) {
+          initMediaPipePose();
+        }
+
+        state.lastFpsTime = performance.now();
+        state.frameCount = 0;
+        loop();
+      } catch (err) {
+        console.error('Webcam error:', err);
+        cameraErrorMsg.textContent = err.name === 'NotAllowedError'
+          ? 'Izin kamera ditolak. Silakan izinkan akses kamera di pengaturan browser Anda.'
+          : `Tidak dapat mengakses kamera: ${err.message}`;
+        cameraErrorOverlay.classList.remove('hidden');
+        showToast('Gagal mengakses webcam.', 'error');
+      }
+    }
+
+    function stopCamera() {
+      state.isRunning = false;
+      if (state.animFrameId) cancelAnimationFrame(state.animFrameId);
+      if (state.stream) {
+        state.stream.getTracks().forEach(t => t.stop());
+        state.stream = null;
+      }
+      videoEl.srcObject = null;
+      cameraIdleOverlay.classList.remove('hidden');
+      roiDragHint.classList.add('hidden');
+
+      btnCamLabel.textContent = 'Mulai Kamera';
+      btnToggleCam.classList.remove('bg-rose-500', 'hover:bg-rose-400', 'text-white');
+      btnToggleCam.classList.add('bg-cyan-500', 'hover:bg-cyan-400', 'text-slate-950');
+
+      statusDot.className = 'w-2 h-2 rounded-full bg-slate-500';
+      statusText.textContent = 'Kamera Nonaktif';
+      fpsBadge.textContent = '0 FPS';
+    }
+
+    // =========================================================================
+    // 6. METHOD A: CLASSIC LUCAS-KANADE OPTICAL FLOW
+    // =========================================================================
+    function extractGrayscale(imageData, w, h) {
+      const data = imageData.data;
+      const gray = new Float32Array(w * h);
+      for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+        gray[j] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      }
+      return gray;
+    }
+
+    function applyGaussianBlur3x3(src, w, h) {
+      const dst = new Float32Array(w * h);
+      for (let y = 1; y < h - 1; y++) {
+        const row = y * w;
+        for (let x = 1; x < w - 1; x++) {
+          const idx = row + x;
+          dst[idx] = (
+            src[idx - w - 1] + 2 * src[idx - w] + src[idx - w + 1] +
+            2 * src[idx - 1] + 4 * src[idx] + 2 * src[idx + 1] +
+            src[idx + w - 1] + 2 * src[idx + w] + src[idx + w + 1]
+          ) * 0.0625;
+        }
+      }
+      return dst;
+    }
+
+    function applyLocalContrast(gray, w, h, rois) {
+      // Stretch contrast inside each ROI (fast local CLAHE approximation)
+      const out = new Float32Array(gray);
+      for (const key of ['left', 'right']) {
+        const r = rois[key];
+        const x0 = Math.max(0, Math.floor(r.x * w));
+        const y0 = Math.max(0, Math.floor(r.y * h));
+        const x1 = Math.min(w - 1, Math.floor((r.x + r.w) * w));
+        const y1 = Math.min(h - 1, Math.floor((r.y + r.h) * h));
+        let minV = 255, maxV = 0;
+        for (let y = y0; y <= y1; y++) {
+          for (let x = x0; x <= x1; x++) {
+            const v = gray[y * w + x];
+            if (v < minV) minV = v;
+            if (v > maxV) maxV = v;
+          }
+        }
+        const range = Math.max(15, maxV - minV);
+        const scale = 255 / range;
+        for (let y = y0; y <= y1; y++) {
+          for (let x = x0; x <= x1; x++) {
+            out[y * w + x] = (gray[y * w + x] - minV) * scale;
+          }
+        }
+      }
+      return out;
+    }
+
+    function computeClassicOpticalFlow() {
+      const w = state.ofWidth;
+      const h = state.ofHeight;
+
+      // Draw mirrored video to small offscreen canvas
+      ofCtx.save();
+      ofCtx.translate(w, 0);
+      ofCtx.scale(-1, 1);
+      ofCtx.drawImage(videoEl, 0, 0, w, h);
+      ofCtx.restore();
+
+      const imgData = ofCtx.getImageData(0, 0, w, h);
+      let gray = extractGrayscale(imgData, w, h);
+      if (state.config.contrast) gray = applyLocalContrast(gray, w, h, state.rois);
+      if (state.config.blur) gray = applyGaussianBlur3x3(gray, w, h);
+
+      state.lastFlowVectors = [];
+      let verticalVelocities = [];
+
+      if (state.prevGray) {
+        const prev = state.prevGray;
+        const win = 2; // 5x5 Lucas-Kanade patch
+
+        for (const side of ['left', 'right']) {
+          const r = state.rois[side];
+          const gridCols = 4;
+          const gridRows = 4;
+
+          for (let gy = 0; gy < gridRows; gy++) {
+            for (let gx = 0; gx < gridCols; gx++) {
+              const nx = r.x + ((gx + 0.5) / gridCols) * r.w;
+              const ny = r.y + ((gy + 0.5) / gridRows) * r.h;
+              const cx = Math.floor(nx * w);
+              const cy = Math.floor(ny * h);
+
+              if (cx < win + 1 || cx >= w - win - 1 || cy < win + 1 || cy >= h - win - 1) continue;
+
+              let sumIx2 = 0, sumIy2 = 0, sumIxIy = 0, sumIxIt = 0, sumIyIt = 0;
+
+              for (let dy = -win; dy <= win; dy++) {
+                const row = (cy + dy) * w;
+                for (let dx = -win; dx <= win; dx++) {
+                  const idx = row + (cx + dx);
+                  const ix = 0.5 * (gray[idx + 1] - gray[idx - 1]);
+                  const iy = 0.5 * (gray[idx + w] - gray[idx - w]);
+                  const it = gray[idx] - prev[idx];
+
+                  sumIx2 += ix * ix;
+                  sumIy2 += iy * iy;
+                  sumIxIy += ix * iy;
+                  sumIxIt += ix * it;
+                  sumIyIt += iy * it;
+                }
+              }
+
+              const det = sumIx2 * sumIy2 - sumIxIy * sumIxIy;
+              if (det > 200) {
+                const u = (-sumIy2 * sumIxIt + sumIxIy * sumIyIt) / det;
+                const v = (sumIxIy * sumIxIt - sumIx2 * sumIyIt) / det;
+
+                // Reject extreme outliers (sudden body jerks)
+                if (Math.abs(u) < 4 && Math.abs(v) < 4) {
+                  verticalVelocities.push(v);
+                  state.lastFlowVectors.push({ nx, ny, u, v });
+                }
+              }
+            }
+          }
+        }
+      }
+
+      state.prevGray = gray;
+
+      // Robust median vertical velocity (inverted: shoulder up => negative image v => positive signal)
+      if (verticalVelocities.length >= 4) {
+        verticalVelocities.sort((a, b) => a - b);
+        const mid = Math.floor(verticalVelocities.length / 2);
+        const medianV = verticalVelocities[mid];
+        // Gentle leaky integration to prevent unbounded random walk
+        state.classicY = state.classicY * 0.995 + (-medianV);
+      }
+
+      return state.classicY;
+    }
+
+    // =========================================================================
+    // 7. METHOD B: MEDIAPIPE POSE LANDMARKER (11 & 12)
+    // =========================================================================
+    function computePoseSignal(nowMs) {
+      if (!state.poseReady || !state.poseLandmarker) return null;
+      if (videoEl.currentTime === state.lastVideoTime) return null;
+      state.lastVideoTime = videoEl.currentTime;
+
+      const results = state.poseLandmarker.detectForVideo(videoEl, nowMs);
+      if (results && results.landmarks && results.landmarks.length > 0) {
+        const lms = results.landmarks[0];
+        const lm11 = lms[11]; // Left shoulder
+        const lm12 = lms[12]; // Right shoulder
+        if (lm11 && lm12) {
+          state.lastPoseLandmarks = { lm11, lm12 };
+          const avgY = (lm11.y + lm12.y) * 0.5;
+          const shoulderWidth = Math.max(0.05, Math.hypot(lm11.x - lm12.x, lm11.y - lm12.y));
+          // Inverted Y normalized by instantaneous shoulder width
+          return -avgY / shoulderWidth;
+        }
+      }
+      state.lastPoseLandmarks = null;
+      return null;
+    }
+
+    // =========================================================================
+    // 8. DSP PIPELINE: RESAMPLE, DETREND, BUTTERWORTH BANDPASS, MA, FFT, PEAKS
+    // =========================================================================
+    function resampleUniform(buffer, fs, windowSec) {
+      if (buffer.length < 10) return null;
+      const tEnd = buffer[buffer.length - 1].t;
+      const tStart = Math.max(buffer[0].t, tEnd - windowSec);
+      const duration = tEnd - tStart;
+      if (duration < 2) return null;
+
+      const n = Math.floor(duration * fs);
+      const tOut = new Float64Array(n);
+      const yOut = new Float64Array(n);
+
+      let idx = 0;
+      for (let i = 0; i < n; i++) {
+        const ti = tStart + i / fs;
+        tOut[i] = ti;
+        while (idx < buffer.length - 2 && buffer[idx + 1].t < ti) idx++;
+        const p0 = buffer[idx];
+        const p1 = buffer[idx + 1];
+        const dt = p1.t - p0.t;
+        const alpha = dt > 1e-6 ? Math.max(0, Math.min(1, (ti - p0.t) / dt)) : 0;
+        yOut[i] = p0.raw * (1 - alpha) + p1.raw * alpha;
+      }
+      return { t: tOut, y: yOut, duration };
+    }
+
+    function detrendLinear(y) {
+      const n = y.length;
+      let sumX = 0, sumY = 0, sumXX = 0, sumXY = 0;
+      for (let i = 0; i < n; i++) {
+        sumX += i;
+        sumY += y[i];
+        sumXX += i * i;
+        sumXY += i * y[i];
+      }
+      const denom = n * sumXX - sumX * sumX;
+      const slope = denom !== 0 ? (n * sumXY - sumX * sumY) / denom : 0;
+      const intercept = (sumY - slope * sumX) / n;
+      const out = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        out[i] = y[i] - (slope * i + intercept);
+      }
+      return out;
+    }
+
+    // 2nd-Order Butterworth IIR Biquad (Lowpass or Highpass)
+    function biquadCoeffs(type, fc, fs) {
+      const w0 = 2 * Math.PI * fc / fs;
+      const cosW0 = Math.cos(w0);
+      const sinW0 = Math.sin(w0);
+      const alpha = sinW0 / Math.SQRT2; // Q = 0.7071 (Butterworth)
+      let b0, b1, b2, a0, a1, a2;
+      if (type === 'lowpass') {
+        b0 = (1 - cosW0) / 2;
+        b1 = 1 - cosW0;
+        b2 = (1 - cosW0) / 2;
+        a0 = 1 + alpha;
+        a1 = -2 * cosW0;
+        a2 = 1 - alpha;
+      } else {
+        b0 = (1 + cosW0) / 2;
+        b1 = -(1 + cosW0);
+        b2 = (1 + cosW0) / 2;
+        a0 = 1 + alpha;
+        a1 = -2 * cosW0;
+        a2 = 1 - alpha;
+      }
+      return { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: a1 / a0, a2: a2 / a0 };
+    }
+
+    function applyBiquadZeroPhase(x, c) {
+      const n = x.length;
+      const fwd = new Float64Array(n);
+      let x1 = x[0], x2 = x[0], y1 = 0, y2 = 0;
+      for (let i = 0; i < n; i++) {
+        const y0 = c.b0 * x[i] + c.b1 * x1 + c.b2 * x2 - c.a1 * y1 - c.a2 * y2;
+        fwd[i] = y0;
+        x2 = x1; x1 = x[i]; y2 = y1; y1 = y0;
+      }
+      const bwd = new Float64Array(n);
+      x1 = fwd[n - 1]; x2 = fwd[n - 1]; y1 = 0; y2 = 0;
+      for (let i = n - 1; i >= 0; i--) {
+        const y0 = c.b0 * fwd[i] + c.b1 * x1 + c.b2 * x2 - c.a1 * y1 - c.a2 * y2;
+        bwd[i] = y0;
+        x2 = x1; x1 = fwd[i]; y2 = y1; y1 = y0;
+      }
+      return bwd;
+    }
+
+    function movingAverage(x, win) {
+      const n = x.length;
+      const half = Math.floor(win / 2);
+      const out = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        let sum = 0, count = 0;
+        for (let k = -half; k <= half; k++) {
+          const idx = i + k;
+          if (idx >= 0 && idx < n) {
+            sum += x[idx];
+            count++;
+          }
+        }
+        out[i] = sum / count;
+      }
+      return out;
+    }
+
+    // Radix-2 Cooley-Tukey FFT
+    function computeFFT(signal, fs) {
+      const N = 1024;
+      const re = new Float64Array(N);
+      const im = new Float64Array(N);
+      const len = Math.min(signal.length, N);
+      for (let i = 0; i < len; i++) {
+        const hann = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (len - 1)));
+        re[i] = signal[i] * hann;
+      }
+
+      // Bit-reversal permutation
+      for (let i = 1, j = 0; i < N; i++) {
+        let bit = N >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) {
+          [re[i], re[j]] = [re[j], re[i]];
+          [im[i], im[j]] = [im[j], im[i]];
+        }
+      }
+
+      // Butterfly
+      for (let size = 2; size <= N; size <<= 1) {
+        const half = size >> 1;
+        const angle = (-2 * Math.PI) / size;
+        const wRe = Math.cos(angle);
+        const wIm = Math.sin(angle);
+        for (let i = 0; i < N; i += size) {
+          let curRe = 1, curIm = 0;
+          for (let j = 0; j < half; j++) {
+            const uRe = re[i + j];
+            const uIm = im[i + j];
+            const vRe = re[i + j + half] * curRe - im[i + j + half] * curIm;
+            const vIm = re[i + j + half] * curIm + im[i + j + half] * curRe;
+            re[i + j] = uRe + vRe;
+            im[i + j] = uIm + vIm;
+            re[i + j + half] = uRe - vRe;
+            im[i + j + half] = uIm - vIm;
+            const nextRe = curRe * wRe - curIm * wIm;
+            curIm = curRe * wIm + curIm * wRe;
+            curRe = nextRe;
+          }
+        }
+      }
+
+      const maxBins = Math.floor((1.0 / fs) * N) + 2; // Up to ~1.0 Hz
+      const freqs = new Float64Array(maxBins);
+      const mag = new Float64Array(maxBins);
+      for (let k = 0; k < maxBins; k++) {
+        freqs[k] = (k * fs) / N;
+        mag[k] = Math.hypot(re[k], im[k]);
+      }
+      return { freqs, mag };
+    }
+
+    function detectPeaks(y, fs, highHz) {
+      const n = y.length;
+      if (n < 20) return [];
+      let mean = 0;
+      for (let i = 0; i < n; i++) mean += y[i];
+      mean /= n;
+      let variance = 0;
+      for (let i = 0; i < n; i++) variance += (y[i] - mean) ** 2;
+      const std = Math.sqrt(variance / n);
+      const threshold = mean + std * 0.25;
+      const minDist = Math.max(4, Math.floor(fs / Math.max(0.2, highHz)));
+
+      const peaks = [];
+      for (let i = 2; i < n - 2; i++) {
+        if (y[i] > threshold && y[i] > y[i - 1] && y[i] >= y[i + 1] && y[i] > y[i - 2] && y[i] >= y[i + 2]) {
+          if (peaks.length === 0 || (i - peaks[peaks.length - 1]) >= minDist) {
+            peaks.push(i);
+          } else if (y[i] > y[peaks[peaks.length - 1]]) {
+            peaks[peaks.length - 1] = i;
+          }
+        }
+      }
+      return peaks;
+    }
+
+    function runDSP() {
+      const fs = 20;
+      const winSec = state.config.windowSec;
+      const res = resampleUniform(state.buffer, fs, 30); // Keep 30s for chart display
+      if (!res) return;
+
+      let sig = new Float64Array(res.y);
+      if (state.config.detrend) sig = detrendLinear(sig);
+      if (state.config.bandpass) {
+        const hp = biquadCoeffs('highpass', state.config.lowHz, fs);
+        const lp = biquadCoeffs('lowpass', state.config.highHz, fs);
+        sig = applyBiquadZeroPhase(sig, hp);
+        sig = applyBiquadZeroPhase(sig, lp);
+      }
+      if (state.config.ma) sig = movingAverage(sig, state.config.maWindow);
+
+      // Slice active window for rate estimation
+      const activeSamples = Math.min(sig.length, Math.floor(winSec * fs));
+      const activeSig = sig.slice(sig.length - activeSamples);
+
+      // FFT Estimation
+      const { freqs, mag } = computeFFT(activeSig, fs);
+      let bestIdx = -1, maxMag = 0, bandPower = 0, peakPower = 0;
+      for (let k = 1; k < freqs.length; k++) {
+        if (freqs[k] >= state.config.lowHz && freqs[k] <= state.config.highHz) {
+          const p = mag[k] * mag[k];
+          bandPower += p;
+          if (mag[k] > maxMag) {
+            maxMag = mag[k];
+            bestIdx = k;
+          }
+        }
+      }
+
+      let peakHz = 0;
+      let fftBpm = null;
+      let stability = 0;
+      if (bestIdx > 0 && maxMag > 1e-6) {
+        // Parabolic interpolation for sub-bin frequency accuracy
+        const y0 = mag[bestIdx - 1] || 0;
+        const y1 = mag[bestIdx];
+        const y2 = mag[bestIdx + 1] || 0;
+        const denom = (y0 - 2 * y1 + y2);
+        const delta = Math.abs(denom) > 1e-9 ? 0.5 * (y0 - y2) / denom : 0;
+        peakHz = freqs[bestIdx] + delta * (freqs[1] - freqs[0]);
+        fftBpm = peakHz * 60;
+
+        // Spectral SNR stability (power in +/- 2 bins around peak / total band power)
+        for (let k = Math.max(1, bestIdx - 2); k <= Math.min(mag.length - 1, bestIdx + 2); k++) {
+          peakPower += mag[k] * mag[k];
+        }
+        stability = bandPower > 0 ? Math.min(100, Math.round((peakPower / bandPower) * 100)) : 0;
+      }
+
+      // Peak-to-Peak Estimation (on full 30s for markers, active window for BPM)
+      const allPeaks = detectPeaks(sig, fs, state.config.highHz);
+      const offset = sig.length - activeSamples;
+      const activePeaks = allPeaks.filter(idx => idx >= offset);
+
+      let peakBpm = null;
+      if (activePeaks.length >= 2) {
+        const intervals = [];
+        for (let i = 1; i < activePeaks.length; i++) {
+          intervals.push((activePeaks[i] - activePeaks[i - 1]) / fs);
+        }
+        intervals.sort((a, b) => a - b);
+        const medianInt = intervals[Math.floor(intervals.length / 2)];
+        if (medianInt > 0.5) peakBpm = 60 / medianInt;
+      }
+
+      // Combine estimator
+      let finalBpm = null;
+      if (state.config.estimator === 'fft') finalBpm = fftBpm;
+      else if (state.config.estimator === 'peak') finalBpm = peakBpm;
+      else {
+        if (fftBpm && peakBpm) finalBpm = 0.6 * fftBpm + 0.4 * peakBpm;
+        else finalBpm = fftBpm || peakBpm;
+      }
+
+      // Breathing phase from recent slope
+      let phase = '--';
+      if (sig.length >= 6) {
+        const slope = sig[sig.length - 1] - sig[sig.length - 5];
+        phase = slope >= 0 ? 'Tarik Napas' : 'Hembuskan';
+      }
+
+      state.resampled = {
+        t: res.t,
+        raw: res.y,
+        filtered: sig,
+        peaks: allPeaks,
+        fftFreqs: freqs,
+        fftMag: mag,
+        peakHz,
+        fftBpm,
+        peakBpm,
+        finalBpm,
+        stability,
+        phase,
+        duration: res.duration
+      };
+
+      updateMetricsUI();
+    }
+
+    // =========================================================================
+    // 9. UI & CHART RENDERING
+    // =========================================================================
+    function updateMetricsUI() {
+      const r = state.resampled;
+      const minSec = state.config.windowSec;
+      const dur = r.duration || 0;
+      const ready = dur >= minSec;
+
+      const pct = Math.min(100, Math.round((dur / minSec) * 100));
+      bufferProgressBar.style.width = `${pct}%`;
+      bufferProgressPct.textContent = `${pct}%`;
+
+      const estMap = {
+        fft: 'FFT Spektrum',
+        peak: 'Deteksi Puncak',
+        combined: 'Gabungan (FFT + Puncak)'
+      };
+      bpmMethodLabel.textContent = `Estimator: ${estMap[state.config.estimator]}`;
+
+      if (!ready) {
+        bufferProgressWrap.classList.remove('hidden');
+        bufferProgressLabel.textContent = `Mengumpulkan data... (${dur.toFixed(1)} / ${minSec} dtk)`;
+        bpmValue.textContent = '--';
+        bpmStatusBadge.textContent = 'Mengumpulkan Data';
+        bpmStatusBadge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+      } else {
+        bufferProgressWrap.classList.add('hidden');
+        bpmValue.textContent = r.finalBpm ? r.finalBpm.toFixed(1) : '--';
+        bpmStatusBadge.textContent = 'Aktif • Real-Time';
+        bpmStatusBadge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+      }
+
+      subFftBpm.innerHTML = `${r.fftBpm && ready ? r.fftBpm.toFixed(1) : '--'} <span class="text-[10px] font-normal text-slate-400">BPM</span>`;
+      subPeakBpm.innerHTML = `${r.peakBpm && ready ? r.peakBpm.toFixed(1) : '--'} <span class="text-[10px] font-normal text-slate-400">BPM</span>`;
+      subPeakCount.innerHTML = `${r.peaks.length} <span class="text-[10px] font-normal text-slate-400">napas</span>`;
+      fftPeakHz.textContent = `Peak: ${r.peakHz ? r.peakHz.toFixed(2) : '--'} Hz`;
+
+      // Phase indicator
+      phaseText.textContent = `Fase: ${r.phase}`;
+      if (r.phase === 'Tarik Napas') {
+        phaseDot.className = 'w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]';
+      } else if (r.phase === 'Hembuskan') {
+        phaseDot.className = 'w-2.5 h-2.5 rounded-full bg-violet-400 shadow-[0_0_8px_#a78bfa]';
+      } else {
+        phaseDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-600';
+      }
+
+      // Stability indicator
+      let stabLabel = 'Banyak Noise';
+      let stabColor = 'text-rose-400';
+      if (r.stability >= 65) { stabLabel = 'Sangat Stabil'; stabColor = 'text-emerald-400'; }
+      else if (r.stability >= 40) { stabLabel = 'Cukup Stabil'; stabColor = 'text-amber-300'; }
+      signalQualityText.className = `text-xs font-mono font-bold ${stabColor}`;
+      signalQualityText.textContent = ready ? `${r.stability}% (${stabLabel})` : '--% (Kalibrasi)';
+    }
+
+    function drawVideoOverlay() {
+      const w = videoCanvas.width;
+      const h = videoCanvas.height;
+
+      // Draw mirrored webcam frame
+      videoCtx.save();
+      videoCtx.translate(w, 0);
+      videoCtx.scale(-1, 1);
+      videoCtx.drawImage(videoEl, 0, 0, w, h);
+      videoCtx.restore();
+
+      if (state.method === 'classic') {
+        // Draw Left & Right Shoulder ROIs
+        for (const [side, color, label] of [
+          ['left', '#06b6d4', 'Bahu Kiri (ROI)'],
+          ['right', '#10b981', 'Bahu Kanan (ROI)']
+        ]) {
+          const r = state.rois[side];
+          const rx = r.x * w, ry = r.y * h, rw = r.w * w, rh = r.h * h;
+          videoCtx.strokeStyle = color;
+          videoCtx.lineWidth = state.draggingRoi === side ? 3 : 2;
+          videoCtx.fillStyle = `${color}18`;
+          videoCtx.fillRect(rx, ry, rw, rh);
+          videoCtx.strokeRect(rx, ry, rw, rh);
+
+          // Label
+          videoCtx.fillStyle = color;
+          videoCtx.font = '600 12px Inter, sans-serif';
+          videoCtx.fillText(label, rx + 4, ry - 6);
+        }
+
+        // Draw tracked grid points & optical flow vectors
+        for (const vec of state.lastFlowVectors) {
+          const px = vec.nx * w;
+          const py = vec.ny * h;
+          videoCtx.fillStyle = '#38bdf8';
+          videoCtx.beginPath();
+          videoCtx.arc(px, py, 2.5, 0, Math.PI * 2);
+          videoCtx.fill();
+
+          // Motion vector arrow (scaled up for visibility)
+          videoCtx.strokeStyle = '#f59e0b';
+          videoCtx.lineWidth = 1.5;
+          videoCtx.beginPath();
+          videoCtx.moveTo(px, py);
+          videoCtx.lineTo(px + vec.u * 12, py + vec.v * 12);
+          videoCtx.stroke();
+        }
+      } else if (state.method === 'pose' && state.lastPoseLandmarks) {
+        const { lm11, lm12 } = state.lastPoseLandmarks;
+        // Mirror x coordinates to match mirrored canvas
+        const x11 = (1 - lm11.x) * w, y11 = lm11.y * h;
+        const x12 = (1 - lm12.x) * w, y12 = lm12.y * h;
+
+        // Connecting shoulder line
+        videoCtx.strokeStyle = '#8b5cf6';
+        videoCtx.lineWidth = 3;
+        videoCtx.beginPath();
+        videoCtx.moveTo(x11, y11);
+        videoCtx.lineTo(x12, y12);
+        videoCtx.stroke();
+
+        // Glowing landmark dots
+        for (const [x, y, lbl] of [[x11, y11, '11'], [x12, y12, '12']]) {
+          videoCtx.save();
+          videoCtx.shadowColor = '#06b6d4';
+          videoCtx.shadowBlur = 14;
+          videoCtx.fillStyle = '#22d3ee';
+          videoCtx.beginPath();
+          videoCtx.arc(x, y, 7, 0, Math.PI * 2);
+          videoCtx.fill();
+          videoCtx.restore();
+
+          videoCtx.fillStyle = '#0b0f19';
+          videoCtx.font = '700 10px JetBrains Mono, monospace';
+          videoCtx.fillText(lbl, x - 6, y + 3.5);
+        }
+      }
+    }
+
+    function drawSignalChart() {
+      const rect = signalCanvas.parentElement.getBoundingClientRect();
+      if (signalCanvas.width !== Math.floor(rect.width) || signalCanvas.height !== Math.floor(rect.height)) {
+        signalCanvas.width = Math.floor(rect.width);
+        signalCanvas.height = Math.floor(rect.height);
+      }
+      const w = signalCanvas.width;
+      const h = signalCanvas.height;
+      signalCtx.fillStyle = '#070b14';
+      signalCtx.fillRect(0, 0, w, h);
+
+      // Subtle grid
+      signalCtx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+      signalCtx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) {
+        const y = (h / 4) * i;
+        signalCtx.beginPath();
+        signalCtx.moveTo(0, y);
+        signalCtx.lineTo(w, y);
+        signalCtx.stroke();
+      }
+
+      const { raw, filtered, peaks } = state.resampled;
+      if (!raw || raw.length < 2) {
+        signalCtx.fillStyle = '#64748b';
+        signalCtx.font = '12px Inter, sans-serif';
+        signalCtx.fillText('Menunggu sinyal bahu...', 16, h / 2);
+        return;
+      }
+
+      // Normalize helper for plotting
+      const plotTrace = (arr, color, dashed = false, lineWidth = 2) => {
+        let minV = Infinity, maxV = -Infinity;
+        for (let i = 0; i < arr.length; i++) {
+          if (arr[i] < minV) minV = arr[i];
+          if (arr[i] > maxV) maxV = arr[i];
+        }
+        const range = Math.max(1e-5, maxV - minV);
+        const pad = 18;
+
+        signalCtx.save();
+        signalCtx.strokeStyle = color;
+        signalCtx.lineWidth = lineWidth;
+        if (dashed) signalCtx.setLineDash([4, 4]);
+        signalCtx.beginPath();
+        for (let i = 0; i < arr.length; i++) {
+          const x = (i / (arr.length - 1)) * w;
+          const y = h - pad - ((arr[i] - minV) / range) * (h - pad * 2);
+          if (i === 0) signalCtx.moveTo(x, y);
+          else signalCtx.lineTo(x, y);
+        }
+        signalCtx.stroke();
+        signalCtx.restore();
+        return { minV, range, pad };
+      };
+
+      // 1. Raw signal (dashed violet/gray)
+      plotTrace(raw, 'rgba(167, 139, 250, 0.45)', true, 1.4);
+
+      // 2. Filtered signal (bright cyan)
+      const fMeta = plotTrace(filtered, '#06b6d4', false, 2.2);
+
+      // 3. Peak markers
+      signalCtx.fillStyle = '#10b981';
+      for (const idx of peaks) {
+        const x = (idx / (filtered.length - 1)) * w;
+        const y = h - fMeta.pad - ((filtered[idx] - fMeta.minV) / fMeta.range) * (h - fMeta.pad * 2);
+        signalCtx.beginPath();
+        signalCtx.arc(x, y, 4, 0, Math.PI * 2);
+        signalCtx.fill();
+      }
+    }
+
+    function drawFFTChart() {
+      const rect = fftCanvas.parentElement.getBoundingClientRect();
+      if (fftCanvas.width !== Math.floor(rect.width) || fftCanvas.height !== Math.floor(rect.height)) {
+        fftCanvas.width = Math.floor(rect.width);
+        fftCanvas.height = Math.floor(rect.height);
+      }
+      const w = fftCanvas.width;
+      const h = fftCanvas.height;
+      fftCtx.fillStyle = '#070b14';
+      fftCtx.fillRect(0, 0, w, h);
+
+      // Highlight valid respiratory band (lowHz to highHz on 0..1.0 Hz axis)
+      const xLow = state.config.lowHz * w;
+      const xHigh = state.config.highHz * w;
+      fftCtx.fillStyle = 'rgba(6, 182, 212, 0.12)';
+      fftCtx.fillRect(xLow, 0, xHigh - xLow, h);
+
+      const { fftFreqs, fftMag, peakHz } = state.resampled;
+      if (!fftFreqs || fftFreqs.length < 2) return;
+
+      let maxM = 1e-6;
+      for (let i = 1; i < fftMag.length; i++) {
+        if (fftMag[i] > maxM) maxM = fftMag[i];
+      }
+
+      const padBottom = 18;
+      fftCtx.beginPath();
+      fftCtx.strokeStyle = '#38bdf8';
+      fftCtx.lineWidth = 2;
+      for (let i = 0; i < fftFreqs.length; i++) {
+        const x = Math.min(w, fftFreqs[i] * w);
+        const y = h - padBottom - (fftMag[i] / maxM) * (h - padBottom - 12);
+        if (i === 0) fftCtx.moveTo(x, y);
+        else fftCtx.lineTo(x, y);
+      }
+      fftCtx.stroke();
+
+      // Peak vertical marker
+      if (peakHz > 0) {
+        const px = peakHz * w;
+        fftCtx.strokeStyle = '#10b981';
+        fftCtx.setLineDash([3, 3]);
+        fftCtx.beginPath();
+        fftCtx.moveTo(px, 6);
+        fftCtx.lineTo(px, h - padBottom);
+        fftCtx.stroke();
+        fftCtx.setLineDash([]);
+      }
+
+      // Axis labels
+      fftCtx.fillStyle = '#64748b';
+      fftCtx.font = '10px JetBrains Mono, monospace';
+      for (const hz of [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]) {
+        const x = Math.min(w - 24, Math.max(4, hz * w - 10));
+        fftCtx.fillText(`${hz.toFixed(1)}Hz`, x, h - 4);
+      }
+    }
+
+    // =========================================================================
+    // 10. MAIN ANIMATION LOOP
+    // =========================================================================
+    function loop() {
+      if (!state.isRunning) return;
+      const now = performance.now();
+
+      // FPS calculation
+      state.frameCount++;
+      if (now - state.lastFpsTime >= 1000) {
+        state.fps = Math.round((state.frameCount * 1000) / (now - state.lastFpsTime));
+        fpsBadge.textContent = `${state.fps} FPS`;
+        state.frameCount = 0;
+        state.lastFpsTime = now;
+      }
+
+      if (videoEl.readyState >= 2) {
+        let rawVal = null;
+        if (state.method === 'classic') {
+          rawVal = computeClassicOpticalFlow();
+        } else {
+          rawVal = computePoseSignal(now);
+        }
+
+        if (rawVal !== null && Number.isFinite(rawVal)) {
+          const tSec = now / 1000;
+          state.buffer.push({ t: tSec, raw: rawVal });
+          // Trim buffer to last 32 seconds
+          while (state.buffer.length > 0 && tSec - state.buffer[0].t > 32) {
+            state.buffer.shift();
+          }
+        }
+
+        drawVideoOverlay();
+
+        // Run DSP & update charts ~5 times per second
+        if (now - state.lastDspTime >= 200) {
+          state.lastDspTime = now;
+          runDSP();
+          drawSignalChart();
+          drawFFTChart();
+        }
+      }
+
+      state.animFrameId = requestAnimationFrame(loop);
+    }
+
+    // =========================================================================
+    // 11. INTERACTIVE ROI DRAGGING (CLASSIC MODE)
+    // =========================================================================
+    function getCanvasNormCoords(e) {
+      const rect = videoCanvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        nx: Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)),
+        ny: Math.max(0, Math.min(1, (clientY - rect.top) / rect.height)),
+      };
+    }
+
+    function onPointerDown(e) {
+      if (state.method !== 'classic' || !state.isRunning) return;
+      const { nx, ny } = getCanvasNormCoords(e);
+      for (const side of ['left', 'right']) {
+        const r = state.rois[side];
+        if (nx >= r.x && nx <= r.x + r.w && ny >= r.y && ny <= r.y + r.h) {
+          state.draggingRoi = side;
+          state.dragOffset = { x: nx - r.x, y: ny - r.y };
+          e.preventDefault();
+          return;
+        }
+      }
+    }
+
+    function onPointerMove(e) {
+      if (!state.draggingRoi) return;
+      const { nx, ny } = getCanvasNormCoords(e);
+      const r = state.rois[state.draggingRoi];
+      r.x = Math.max(0.02, Math.min(1 - r.w - 0.02, nx - state.dragOffset.x));
+      r.y = Math.max(0.02, Math.min(1 - r.h - 0.02, ny - state.dragOffset.y));
+      e.preventDefault();
+    }
+
+    function onPointerUp() {
+      if (state.draggingRoi) {
+        state.draggingRoi = null;
+        state.prevGray = null; // Reset optical flow reference on ROI move
+      }
+    }
+
+    videoCanvas.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('mousemove', onPointerMove);
+    window.addEventListener('mouseup', onPointerUp);
+    videoCanvas.addEventListener('touchstart', onPointerDown, { passive: false });
+    window.addEventListener('touchmove', onPointerMove, { passive: false });
+    window.addEventListener('touchend', onPointerUp);
+
+    // =========================================================================
+    // 12. UI EVENT LISTENERS & EXPORTS
+    // =========================================================================
+    function updateMethodUI() {
+      if (state.method === 'classic') {
+        btnMethodClassic.className = 'py-2.5 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all flex flex-col items-center justify-center gap-0.5 bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 glow-cyan cursor-pointer';
+        btnMethodPose.className = 'py-2.5 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-slate-200 border border-transparent cursor-pointer';
+        classicPreControls.classList.remove('opacity-40', 'pointer-events-none');
+        btnResetRoi.classList.remove('hidden');
+        if (state.isRunning) roiDragHint.classList.remove('hidden');
+      } else {
+        btnMethodPose.className = 'py-2.5 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all flex flex-col items-center justify-center gap-0.5 bg-violet-500/20 text-violet-300 border border-violet-500/40 glow-violet cursor-pointer';
+        btnMethodClassic.className = 'py-2.5 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-slate-200 border border-transparent cursor-pointer';
+        classicPreControls.classList.add('opacity-40', 'pointer-events-none');
+        btnResetRoi.classList.add('hidden');
+        roiDragHint.classList.add('hidden');
+      }
+    }
+
+    function setMethod(m) {
+      if (state.method === m) return;
+      state.method = m;
+      state.buffer = [];
+      state.prevGray = null;
+      state.classicY = 0;
+      updateMethodUI();
+      if (m === 'pose' && !state.poseReady) {
+        initMediaPipePose();
+      }
+      showToast(`Beralih ke ${m === 'classic' ? 'Metode A: Klasik (Optical Flow)' : 'Metode B: Pose (MediaPipe 11 & 12)'}`, 'info');
+    }
+
+    btnMethodClassic.addEventListener('click', () => setMethod('classic'));
+    btnMethodPose.addEventListener('click', () => setMethod('pose'));
+    btnToggleCam.addEventListener('click', () => state.isRunning ? stopCamera() : startCamera());
+
+    btnResetRoi.addEventListener('click', () => {
+      state.rois.left = { x: 0.20, y: 0.62, w: 0.17, h: 0.18 };
+      state.rois.right = { x: 0.63, y: 0.62, w: 0.17, h: 0.18 };
+      state.prevGray = null;
+      showToast('Posisi ROI bahu dikembalikan ke default.', 'info');
+    });
+
+    // Preprocessing controls
+    document.getElementById('chk-blur').addEventListener('change', e => state.config.blur = e.target.checked);
+    document.getElementById('chk-contrast').addEventListener('change', e => state.config.contrast = e.target.checked);
+    document.getElementById('chk-detrend').addEventListener('change', e => state.config.detrend = e.target.checked);
+    document.getElementById('chk-ma').addEventListener('change', e => state.config.ma = e.target.checked);
+    document.getElementById('chk-bandpass').addEventListener('change', e => state.config.bandpass = e.target.checked);
+
+    document.getElementById('slider-ma-win').addEventListener('input', e => {
+      state.config.maWindow = parseInt(e.target.value, 10);
+      document.getElementById('val-ma-win').textContent = `${state.config.maWindow} sampel`;
+    });
+    document.getElementById('slider-low-hz').addEventListener('input', e => {
+      state.config.lowHz = parseFloat(e.target.value);
+      document.getElementById('val-low-hz').textContent = `${state.config.lowHz.toFixed(2)} Hz`;
+      fftBandLabel.textContent = `${state.config.lowHz.toFixed(2)}–${state.config.highHz.toFixed(2)} Hz`;
+    });
+    document.getElementById('slider-high-hz').addEventListener('input', e => {
+      state.config.highHz = parseFloat(e.target.value);
+      document.getElementById('val-high-hz').textContent = `${state.config.highHz.toFixed(2)} Hz`;
+      fftBandLabel.textContent = `${state.config.lowHz.toFixed(2)}–${state.config.highHz.toFixed(2)} Hz`;
+    });
+
+    document.getElementById('select-estimator').addEventListener('change', e => state.config.estimator = e.target.value);
+    document.getElementById('select-window').addEventListener('change', e => state.config.windowSec = parseInt(e.target.value, 10));
+
+    document.getElementById('btn-clear-buffer').addEventListener('click', () => {
+      state.buffer = [];
+      state.classicY = 0;
+      showToast('Buffer sinyal direset.', 'info');
+    });
+
+    // Snapshot to Comparison Table
+    document.getElementById('btn-log-snapshot').addEventListener('click', () => {
+      const r = state.resampled;
+      if (!state.isRunning || (r.duration || 0) < state.config.windowSec) {
+        showToast(`Tunggu minimal ${state.config.windowSec} detik data terkumpul sebelum mencatat hasil.`, 'warn');
+        return;
+      }
+      const timeStr = new Date().toLocaleTimeString('id-ID', { hour12: false });
+      const methodStr = state.method === 'classic' ? 'Klasik (Optical Flow)' : 'Pose (MediaPipe 11&12)';
+      const preList = [];
+      if (state.method === 'classic' && state.config.blur) preList.push('Blur');
+      if (state.method === 'classic' && state.config.contrast) preList.push('CLAHE');
+      if (state.config.detrend) preList.push('Detrend');
+      if (state.config.bandpass) preList.push(`BP ${state.config.lowHz.toFixed(2)}-${state.config.highHz.toFixed(2)}Hz`);
+      if (state.config.ma) preList.push(`MA(${state.config.maWindow})`);
+
+      const tbody = document.getElementById('log-table-body');
+      const emptyRow = document.getElementById('empty-log-row');
+      if (emptyRow) emptyRow.remove();
+
+      const tr = document.createElement('tr');
+      tr.className = 'hover:bg-slate-900/60 transition';
+      tr.innerHTML = `
+        <td class="py-2.5 px-3 font-mono text-slate-400">${timeStr}</td>
+        <td class="py-2.5 px-3 font-semibold ${state.method === 'classic' ? 'text-cyan-300' : 'text-violet-300'}">${methodStr}</td>
+        <td class="py-2.5 px-3 text-slate-300 text-xs">${preList.join(', ') || 'Raw Only'}</td>
+        <td class="py-2.5 px-3 font-mono font-bold text-cyan-300">${r.fftBpm ? r.fftBpm.toFixed(1) : '--'}</td>
+        <td class="py-2.5 px-3 font-mono font-bold text-emerald-300">${r.peakBpm ? r.peakBpm.toFixed(1) : '--'}</td>
+        <td class="py-2.5 px-3 font-mono text-amber-300">${r.stability}%</td>
+      `;
+      tbody.prepend(tr);
+      showToast('Hasil uji berhasil dicatat ke tabel perbandingan!', 'success');
+    });
+
+    document.getElementById('btn-clear-logs').addEventListener('click', () => {
+      const tbody = document.getElementById('log-table-body');
+      tbody.innerHTML = `<tr id="empty-log-row"><td colspan="6" class="py-6 text-center text-slate-500 text-xs">Log perbandingan telah dibersihkan.</td></tr>`;
+    });
+
+    // Download PNG of Signal Chart
+    document.getElementById('btn-download-png').addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.download = `breathetrack-signal-${state.method}-${Date.now()}.png`;
+      link.href = signalCanvas.toDataURL('image/png');
+      link.click();
+      showToast('Grafik sinyal (PNG) berhasil diunduh.', 'success');
+    });
+
+    // Download CSV of Raw & Filtered Signal
+    document.getElementById('btn-download-csv').addEventListener('click', () => {
+      const { t, raw, filtered } = state.resampled;
+      if (!t || t.length === 0) {
+        showToast('Belum ada data sinyal untuk diekspor.', 'warn');
+        return;
+      }
+      let csv = 'timestamp_sec,raw_signal,filtered_signal\n';
+      const t0 = t[0];
+      for (let i = 0; i < t.length; i++) {
+        csv += `${(t[i] - t0).toFixed(3)},${raw[i].toFixed(6)},${filtered[i].toFixed(6)}\n`;
+      }
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `breathetrack-data-${state.method}-${Date.now()}.csv`;
+      link.click();
+      showToast('Data sinyal (CSV) berhasil diunduh.', 'success');
+    });
+
+    // Initial blank chart render
+    drawSignalChart();
+    drawFFTChart();
+  </script>
+</body>
+</html>
